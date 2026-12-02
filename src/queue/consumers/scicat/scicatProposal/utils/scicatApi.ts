@@ -1,5 +1,6 @@
 import { logger } from '@user-office-software/duo-logger';
 
+import { str2Bool } from '../../../../../config/utils';
 import { InstrumentDto } from '../../../../../models/ProposalMessage';
 import { UOExperimentDto } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 import {
@@ -21,6 +22,11 @@ import {
   UpdateScicatSampleDto,
 } from '../type/scicatProposal.type';
 
+const PRESERVED_SCICAT_METADATA_KEYS = [
+  'published_data_doi',
+  'embargo_end_date',
+];
+
 class ScicatApi {
   readonly baseUrl = process.env.SCICAT_BASE_URL;
   readonly scicatToken = process.env.SCICAT_JWT;
@@ -28,8 +34,8 @@ class ScicatApi {
 
   constructor() {
     if (
-      !process.env.ENABLE_SCICAT_PROPOSAL_UPSERT &&
-      !process.env.ENABLE_SCICAT_EXPERIMENT_UPSERT
+      !str2Bool(process.env.ENABLE_SCICAT_PROPOSAL_UPSERT as string) &&
+      !str2Bool(process.env.ENABLE_SCICAT_EXPERIMENT_UPSERT as string)
     ) {
       return;
     }
@@ -152,6 +158,28 @@ class ScicatApi {
     return Boolean(response);
   }
 
+  async getPreservedMetadata(
+    proposalId: string
+  ): Promise<Record<string, unknown>> {
+    const url = `${this.baseUrl}/Proposals/${proposalId}`;
+    const proposal = await this.request<{
+      metadata?: Record<string, unknown> | null;
+    }>(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.scicatToken}`,
+      },
+    });
+
+    const metadata = proposal?.metadata ?? {};
+
+    return Object.fromEntries(
+      PRESERVED_SCICAT_METADATA_KEYS.filter((key) => key in metadata).map(
+        (key) => [key, metadata[key]]
+      )
+    );
+  }
+
   async findSampleByLookup(
     sampleLookup: string
   ): Promise<UpdateScicatSampleDto | null> {
@@ -228,6 +256,10 @@ class ScicatApi {
       UOProposal,
       scicatInstrumentIds
     );
+    updateProposalDto.metadata = {
+      ...(await this.getPreservedMetadata(UOProposal.proposalId)),
+      ...updateProposalDto.metadata,
+    };
 
     const updateProposalResponse = await this.request<UpdateScicatProposalDto>(
       url,
@@ -293,6 +325,10 @@ class ScicatApi {
       UOExperiment,
       scicatInstrumentIds
     );
+    updateExperimentDto.metadata = {
+      ...(await this.getPreservedMetadata(UOExperiment.experimentId)),
+      ...updateExperimentDto.metadata,
+    };
 
     const updateExperimentResponse =
       await this.request<UpdateScicatProposalDto>(url, {
