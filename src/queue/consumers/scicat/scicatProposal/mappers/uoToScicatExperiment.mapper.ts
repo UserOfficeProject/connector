@@ -5,6 +5,7 @@ import {
   UOExperimentSafetySample,
   UOSampleQuestionaryField,
 } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
+import { UOUser } from '../../../../../services/userOfficeApi/type/uoProposal.type';
 import {
   CreateScicatProposalDto,
   CreateScicatSampleDto,
@@ -32,10 +33,22 @@ const newExperimentKeywords = (): string[] => {
 // ──────────────────────────────────────────────────────────────────────────────
 // ── Experiment ────────────────────────────────────────────────────────────────
 // ──────────────────────────────────────────────────────────────────────────────
+// Only visitors whose visit registration is approved are sent to SciCat
+const APPROVED_VISIT_REGISTRATION_STATUS = 'APPROVED';
+
+const getApprovedVisitors = (experiment: UOExperimentDto): UOUser[] =>
+  (experiment.visit?.registrations ?? [])
+    .filter(
+      (registration) =>
+        registration.status === APPROVED_VISIT_REGISTRATION_STATUS
+    )
+    .map((registration) => registration.user)
+    .filter((user): user is UOUser => user !== null);
+
 const buildMetadata = (experiment: UOExperimentDto): MdEntry => {
-  const { proposal, instrument, visit, localContact } = experiment;
+  const { proposal, instrument, localContact } = experiment;
   const { proposer } = proposal;
-  const registrations = visit?.registrations ?? [];
+  const visitors = getApprovedVisitors(experiment);
 
   const rows: [string, MdEntryValue][] = [
     metadataEntry(
@@ -79,41 +92,32 @@ const buildMetadata = (experiment: UOExperimentDto): MdEntry => {
       'Local contact affiliation',
       localContact?.institution || null
     ),
-    metadataEntry(
-      'number_of_visitors',
-      'Number of Visitors',
-      registrations.length
-    ),
+    metadataEntry('number_of_visitors', 'Number of Visitors', visitors.length),
   ];
 
-  registrations.forEach((registration, index) => {
-    if (!registration.user) return;
+  visitors.forEach((visitor, index) => {
     const i = index + 1;
     rows.push(
       metadataEntry(
         `visitor_${i}_firstname`,
         `Visitor ${i} First Name`,
-        registration.user.firstname
+        visitor.firstname
       ),
       metadataEntry(
         `visitor_${i}_lastname`,
         `Visitor ${i} Last Name`,
-        registration.user.lastname
+        visitor.lastname
       ),
-      metadataEntry(
-        `visitor_${i}_email`,
-        `Visitor ${i} Email`,
-        registration.user.email
-      ),
+      metadataEntry(`visitor_${i}_email`, `Visitor ${i} Email`, visitor.email),
       metadataEntry(
         `visitor_${i}_orcid`,
         `Visitor ${i} ORCID`,
-        registration.user.oidcSub
+        visitor.oidcSub
       ),
       metadataEntry(
         `visitor_${i}_affiliation`,
         `Visitor ${i} Affiliation`,
-        registration.user.institution
+        visitor.institution
       )
     );
   });
