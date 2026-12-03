@@ -69,7 +69,7 @@ describe('getCreateScicatExperimentDto', () => {
         visit: {
           registrations: [
             {
-              status: 'DRAFTED',
+              status: 'APPROVED',
               user: {
                 id: 7,
                 firstname: 'testFirst',
@@ -208,13 +208,53 @@ describe('getCreateScicatExperimentDto', () => {
     const dto = getCreateScicatExperimentDto(
       createBaseUoExperiment({
         visit: {
-          registrations: [{ status: 'DRAFTED', user: null }],
+          registrations: [{ status: 'APPROVED', user: null }],
         },
       }),
       instrumentIds
     );
 
     expect(dto.metadata?.['visitor_1_firstname']).toBeUndefined();
+  });
+
+  it('includes only visitors whose visit registration is approved', () => {
+    const user = (id: number, firstname: string) => ({
+      id,
+      firstname,
+      lastname: 'Last',
+      email: `${firstname}@example.com`,
+      oidcSub: `${firstname}-sub`,
+      institution: 'ESS',
+    });
+
+    const dto = getCreateScicatExperimentDto(
+      createBaseUoExperiment({
+        visit: {
+          registrations: [
+            { status: 'DRAFTED', user: user(1, 'Drafted') },
+            { status: 'APPROVED', user: user(2, 'ApprovedOne') },
+            { status: 'SUBMITTED', user: user(3, 'Submitted') },
+            { status: 'CHANGE_REQUESTED', user: user(4, 'ChangeRequested') },
+            { status: 'CANCELLED_BY_USER', user: user(5, 'CancelledUser') },
+            {
+              status: 'CANCELLED_BY_FACILITY',
+              user: user(6, 'CancelledFacility'),
+            },
+            { status: 'APPROVED', user: user(7, 'ApprovedTwo') },
+          ],
+        },
+      }),
+      instrumentIds
+    );
+
+    expect(dto.metadata?.['number_of_visitors']).toMatchObject({ value: 2 });
+    expect(dto.metadata?.['visitor_1_firstname']).toMatchObject({
+      value: 'ApprovedOne',
+    });
+    expect(dto.metadata?.['visitor_2_firstname']).toMatchObject({
+      value: 'ApprovedTwo',
+    });
+    expect(dto.metadata?.['visitor_3_firstname']).toBeUndefined();
   });
 });
 
