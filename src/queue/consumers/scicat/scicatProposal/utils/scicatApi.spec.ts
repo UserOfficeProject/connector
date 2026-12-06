@@ -45,7 +45,7 @@ describe('ScicatApi metadata on update', () => {
   let fetchMock: jest.Mock;
 
   const visitor = (firstname: string) => ({
-    status: 'DRAFTED',
+    status: 'APPROVED',
     user: {
       id: 7,
       firstname,
