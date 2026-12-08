@@ -44,7 +44,7 @@
     "jest": "^30.5.2",
     "lint-staged": "^17.6.3",
     "prettier": "3.8.1",
-    "ts-jest": "^29.4.11",
+    "ts-jest": "^29.4.15",
     "typescript": "^6.0.3"
   },
   "dependencies": {
