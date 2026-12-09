@@ -246,4 +246,19 @@ describe('ScicatApi metadata on update', () => {
       expect(metadata).not.toHaveProperty('other_key');
     });
   });
+
+  describe('findSampleByLookup', () => {
+    it('matches the lookup but never a Sample Instance', async () => {
+      await loadScicatApi().findSampleByLookup('158548-3-1');
+
+      const [[url]] = requests('GET');
+      const filter = JSON.parse(
+        decodeURIComponent(new URL(url).searchParams.get('filter')!)
+      );
+      expect(filter.where).toEqual({
+        'sampleCharacteristics.uos_sample_lookup.value': '158548-3-1',
+        type: { $ne: 'Sample Instance' },
+      });
+    });
+  });
 });

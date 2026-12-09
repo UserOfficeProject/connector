@@ -287,6 +287,8 @@ export const getUpdateScicatSampleDto = (
   const sampleCharacteristics = buildSampleCharacteristics(sample, experiment);
   const dto = {
     ownerGroup: scicatApi.serviceUsername || '',
+    // Also turns samples created before Sample Classes ('Sample Information') into a class
+    type: 'Sample Class' as const,
     accessGroups: [experiment.proposal.proposalId],
     proposalId: experiment.experimentId,
     sampleName: sample.sample.title,

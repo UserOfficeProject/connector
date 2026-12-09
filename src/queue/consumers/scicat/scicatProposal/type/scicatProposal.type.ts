@@ -67,6 +67,8 @@ export type ScicatSample = CreateScicatSampleDto & { sampleId: string };
 
 export type UpdateScicatSampleDto = {
   sampleId?: string;
+  // Updates only ever target the Sample Class, never an instance
+  type?: 'Sample Class';
   sampleName?: string;
   proposalId?: string;
   ownerGroup?: string;

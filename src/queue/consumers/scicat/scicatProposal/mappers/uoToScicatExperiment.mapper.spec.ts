@@ -8,6 +8,7 @@ import {
   getCreateScicatSampleClassDto,
   getCreateScicatSampleInstanceDto,
   getUpdateScicatExperimentDto,
+  getUpdateScicatSampleDto,
 } from './uoToScicatExperiment.mapper';
 import {
   UOExperimentDto,
@@ -356,6 +357,19 @@ describe('getCreateScicatSampleClassDto', () => {
       parentSampleId: 'class-sample-id',
     });
     expect(instanceDto.sampleCharacteristics).not.toBe(sampleCharacteristics);
+  });
+
+  it('updates the Sample Class with the same hash it was created with', () => {
+    const updateDto = getUpdateScicatSampleDto(
+      sample,
+      createBaseUoExperiment()
+    );
+
+    expect(updateDto.type).toBe('Sample Class');
+    expect(updateDto).not.toHaveProperty('parentSampleId');
+    expect(updateDto.sampleCharacteristics?.['sample_hash']).toEqual(
+      sampleCharacteristics?.['sample_hash']
+    );
   });
 
   it('marks answers as scientific metadata', () => {

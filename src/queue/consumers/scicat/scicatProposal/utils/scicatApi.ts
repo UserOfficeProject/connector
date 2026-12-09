@@ -181,21 +181,20 @@ class ScicatApi {
     );
   }
 
-  async findSampleByLookup(
-    sampleLookup: string
-  ): Promise<UpdateScicatSampleDto | null> {
+  async findSampleByLookup(sampleLookup: string): Promise<ScicatSample | null> {
     const sciCatAccessToken = this.scicatToken;
     const filter = JSON.stringify({
       where: {
         'sampleCharacteristics.uos_sample_lookup.value': sampleLookup,
-        // Instances copy the lookup from their class: only match the class
+        // Instances copy the lookup from their class, so never match them. This
+        // still matches samples created before Sample Classes ('Sample Information')
         type: { $ne: 'Sample Instance' },
       },
     });
 
     const url = `${this.baseUrl}/Samples/findOne?filter=${encodeURIComponent(filter)}`;
 
-    const response = await this.request<UpdateScicatSampleDto>(url, {
+    const response = await this.request<ScicatSample>(url, {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${sciCatAccessToken}`,
