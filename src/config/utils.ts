@@ -21,7 +21,7 @@ export const mapValue = <T>(type: symbol, value: T) => {
   });
 };
 
-export const str2Bool = (i: string): boolean => {
+export const str2Bool = (i: string | undefined): boolean => {
   if (!i) return false;
 
   i = i.toLowerCase();
