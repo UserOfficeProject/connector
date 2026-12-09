@@ -18,7 +18,6 @@ import {
 import {
   CreateScicatProposalDto,
   CreateScicatSampleDto,
-  ScicatSample,
   UpdateScicatProposalDto,
   UpdateScicatSampleDto,
 } from '../type/scicatProposal.type';
@@ -188,8 +187,6 @@ class ScicatApi {
     const filter = JSON.stringify({
       where: {
         'sampleCharacteristics.uos_sample_lookup.value': sampleLookup,
-        // Instances copy the lookup from their class: only match the class
-        type: { $ne: 'Sample Instance' },
       },
     });
 
@@ -351,25 +348,26 @@ class ScicatApi {
     });
   }
 
-  async createSample(dto: CreateScicatSampleDto): Promise<ScicatSample> {
+  async createSample(dto: CreateScicatSampleDto): Promise<void> {
     const sciCatAccessToken = this.scicatToken;
     const url = `${this.baseUrl}/Samples`;
 
-    const createSampleResponse = await this.request<ScicatSample>(url, {
-      method: 'POST',
-      body: JSON.stringify(dto),
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${sciCatAccessToken}`,
-      },
-    });
+    const createSampleResponse = await this.request<CreateScicatSampleDto>(
+      url,
+      {
+        method: 'POST',
+        body: JSON.stringify(dto),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sciCatAccessToken}`,
+        },
+      }
+    );
 
     logger.logInfo('Sample created in SciCat', {
       url,
       response: createSampleResponse,
     });
-
-    return createSampleResponse;
   }
 
   async updateSample(

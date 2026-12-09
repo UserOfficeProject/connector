@@ -2,8 +2,7 @@ import { logger } from '@user-office-software/duo-logger';
 
 import { UOExperimentDto } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 import {
-  getCreateScicatSampleClassDto,
-  getCreateScicatSampleInstanceDto,
+  getCreateScicatSampleDto,
   getUpdateScicatSampleDto,
 } from '../mappers/uoToScicatExperiment.mapper';
 import { scicatApi } from '../utils/scicatApi';
@@ -31,12 +30,8 @@ export const upsertSamplesInScicat = async (experiment: UOExperimentDto) => {
       await scicatApi.updateSample(existingSample.sampleId!, dto);
     } else {
       logger.logInfo('Sample does not exist yet, creating...', {});
-      const sampleClass = await scicatApi.createSample(
-        getCreateScicatSampleClassDto(sample, experiment)
-      );
-      await scicatApi.createSample(
-        getCreateScicatSampleInstanceDto(sampleClass)
-      );
+      const dto = getCreateScicatSampleDto(sample, experiment);
+      await scicatApi.createSample(dto);
     }
   }
 };
