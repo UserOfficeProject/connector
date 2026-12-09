@@ -50,7 +50,11 @@ export type UpdateScicatProposalDto = {
   metadata?: Record<string, unknown>;
 };
 
+export type ScicatSampleType = 'Sample Class' | 'Sample Instance';
+
 export type CreateScicatSampleDto = {
+  type?: ScicatSampleType;
+  parentSampleId?: string;
   proposalId: string;
   sampleName: string;
   ownerGroup: string;
@@ -58,6 +62,8 @@ export type CreateScicatSampleDto = {
   isPublished?: boolean;
   sampleCharacteristics?: Record<string, any>;
 };
+
+export type ScicatSample = CreateScicatSampleDto & { sampleId: string };
 
 export type UpdateScicatSampleDto = {
   sampleId?: string;

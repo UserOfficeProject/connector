@@ -9,6 +9,7 @@ import { UOUser } from '../../../../../services/userOfficeApi/type/uoProposal.ty
 import {
   CreateScicatProposalDto,
   CreateScicatSampleDto,
+  ScicatSample,
   MdEntry,
   MdEntryValue,
   UpdateScicatProposalDto,
@@ -241,21 +242,21 @@ const buildSampleCharacteristics = (
   return Object.fromEntries(rows);
 };
 
-export const getCreateScicatSampleDto = (
+export const getCreateScicatSampleClassDto = (
   sample: UOExperimentSafetySample,
   experiment: UOExperimentDto
 ): CreateScicatSampleDto => {
   const sampleCharacteristics = buildSampleCharacteristics(sample, experiment);
-  const dto = {
+  const dto: CreateScicatSampleDto = {
     ownerGroup: scicatApi.serviceUsername || '',
-    type: 'Sample Information',
+    type: 'Sample Class',
     accessGroups: [experiment.proposal.proposalId],
     proposalId: experiment.experimentId,
     sampleName: sample.sample.title,
     isPublished: false,
     sampleCharacteristics,
   };
-  dto.sampleCharacteristics['sample_hash'] = {
+  sampleCharacteristics['sample_hash'] = {
     human_name: 'Sample Hash',
     value: buildSampleHash(dto),
     is_scientific_metadata: false,
@@ -263,6 +264,21 @@ export const getCreateScicatSampleDto = (
 
   return dto;
 };
+
+// A Sample Instance is the physical sample made from a Sample Class: it starts as
+// a copy of the class and points back to it through parentSampleId
+export const getCreateScicatSampleInstanceDto = (
+  sampleClass: ScicatSample
+): CreateScicatSampleDto => ({
+  ownerGroup: sampleClass.ownerGroup,
+  type: 'Sample Instance',
+  parentSampleId: sampleClass.sampleId,
+  accessGroups: sampleClass.accessGroups,
+  proposalId: sampleClass.proposalId,
+  sampleName: sampleClass.sampleName,
+  isPublished: sampleClass.isPublished,
+  sampleCharacteristics: structuredClone(sampleClass.sampleCharacteristics),
+});
 
 export const getUpdateScicatSampleDto = (
   sample: UOExperimentSafetySample,
