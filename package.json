@@ -45,7 +45,7 @@
     "lint-staged": "^17.6.3",
     "prettier": "3.8.1",
     "ts-jest": "^29.4.15",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@user-office-software/duo-logger": "^2.3.2",
