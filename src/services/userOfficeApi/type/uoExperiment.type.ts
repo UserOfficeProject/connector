@@ -1,12 +1,25 @@
 import { UOProposalDto, UOUser } from './uoProposal.type';
 
+// TODO: `UOQuestionOption`, `question.dataType` and `config` below are only used by
+// scicatProposal/utils/answerAsText.ts. Remove them once the connector uses
+// Answer.valueAsText (https://github.com/UserOfficeProject/user-office-core/pull/2074).
+export interface UOQuestionOption {
+  id: number | string;
+  name: string;
+}
+
 export interface UOSampleQuestionaryField {
   question: {
     id: string;
     question: string;
     naturalKey: string;
+    dataType: string;
   };
-  value: string | number | boolean | null;
+  config?: {
+    instruments?: UOQuestionOption[];
+    techniques?: UOQuestionOption[];
+  } | null;
+  value: unknown;
 }
 
 export interface UOExperimentSafetySample {

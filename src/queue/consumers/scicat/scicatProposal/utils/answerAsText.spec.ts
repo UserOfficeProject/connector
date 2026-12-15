@@ -1,0 +1,164 @@
+import { getAnswerAsText } from './answerAsText';
+import { UOSampleQuestionaryField } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
+
+const createField = (
+  dataType: string,
+  value: unknown,
+  config: UOSampleQuestionaryField['config'] = null
+): UOSampleQuestionaryField => ({
+  question: { id: 'q', question: 'Question', naturalKey: 'q', dataType },
+  config,
+  value,
+});
+
+const mm = {
+  id: 'millimeter',
+  unit: 'millimeter',
+  symbol: 'mm',
+  quantity: 'length',
+  siConversionFormula: 'x/1000',
+};
+
+describe('getAnswerAsText', () => {
+  it.each([
+    [true, { value: 'Yes' }],
+    [false, { value: 'No' }],
+    [null, null],
+  ])('BOOLEAN %p -> %p', (value, expected) => {
+    expect(getAnswerAsText(createField('BOOLEAN', value))).toEqual(expected);
+  });
+
+  it.each([
+    ['H2O', { value: 'H2O' }],
+    ['"HO₂ "', { value: '"HO₂ "' }],
+    ['', null],
+    [null, null],
+  ])('TEXT_INPUT %p -> %p', (value, expected) => {
+    expect(getAnswerAsText(createField('TEXT_INPUT', value))).toEqual(expected);
+  });
+
+  it.each([
+    [
+      '<p>Hello <strong>world</strong> &amp; you</p><p>Line 2</p>',
+      { value: 'Hello world & you Line 2' },
+    ],
+    ['<p></p>', null],
+    ['', null],
+  ])('RICH_TEXT_INPUT %p -> %p', (value, expected) => {
+    expect(getAnswerAsText(createField('RICH_TEXT_INPUT', value))).toEqual(
+      expected
+    );
+  });
+
+  it.each([
+    [
+      { value: 0.5, unit: mm, siValue: 0.0005 },
+      { value: '0.5', unit: 'mm' },
+    ],
+    [
+      { value: 0, unit: mm },
+      { value: '0', unit: 'mm' },
+    ],
+    [{ value: 42, unit: null }, { value: '42' }],
+    [{ value: '', unit: mm }, null],
+    [null, null],
+  ])('NUMBER_INPUT %p -> %p', (value, expected) => {
+    expect(getAnswerAsText(createField('NUMBER_INPUT', value))).toEqual(
+      expected
+    );
+  });
+
+  it.each([
+    [
+      { min: 1, max: 2, unit: mm },
+      { value: '1 – 2', unit: 'mm' },
+    ],
+    [{ min: 1, max: null, unit: null }, { value: '1 – unspecified' }],
+    [{ min: null, max: null, unit: mm }, null],
+  ])('INTERVAL %p -> %p', (value, expected) => {
+    expect(getAnswerAsText(createField('INTERVAL', value))).toEqual(expected);
+  });
+
+  it.each(['SELECTION_FROM_OPTIONS', 'DYNAMIC_MULTIPLE_CHOICE'])(
+    '%s joins selected options',
+    (dataType) => {
+      expect(getAnswerAsText(createField(dataType, ['A', 'B']))).toEqual({
+        value: 'A, B',
+      });
+      expect(getAnswerAsText(createField(dataType, []))).toBeNull();
+    }
+  );
+
+  it('DATE returns the ISO string', () => {
+    expect(
+      getAnswerAsText(createField('DATE', '2026-12-14T10:30:00.000Z'))
+    ).toEqual({ value: '2026-12-14T10:30:00.000Z' });
+    expect(getAnswerAsText(createField('DATE', null))).toBeNull();
+  });
+
+  it('DATE_TIME_RANGE joins both ends', () => {
+    expect(
+      getAnswerAsText(
+        createField('DATE_TIME_RANGE', {
+          dateTimeRanges: [
+            { from: '2026-12-14T10:00:00Z', to: '2026-12-15T12:00:00Z' },
+          ],
+        })
+      )
+    ).toEqual({ value: '2026-12-14T10:00:00Z - 2026-12-15T12:00:00Z' });
+    expect(
+      getAnswerAsText(createField('DATE_TIME_RANGE', { dateTimeRanges: [] }))
+    ).toBeNull();
+  });
+
+  it('FILE_UPLOAD returns file ids', () => {
+    expect(
+      getAnswerAsText(createField('FILE_UPLOAD', [{ id: 'a' }, { id: 'b' }]))
+    ).toEqual({ value: 'a, b' });
+    expect(getAnswerAsText(createField('FILE_UPLOAD', []))).toBeNull();
+  });
+
+  it('INSTRUMENT_PICKER returns instrument names from the config', () => {
+    const config = { instruments: [{ id: 1, name: 'LoKI' }] };
+    expect(
+      getAnswerAsText(
+        createField('INSTRUMENT_PICKER', [{ instrumentId: '1' }], config)
+      )
+    ).toEqual({ value: 'LoKI' });
+    expect(
+      getAnswerAsText(
+        createField('INSTRUMENT_PICKER', { instrumentId: '1' }, config)
+      )
+    ).toEqual({ value: 'LoKI' });
+    expect(
+      getAnswerAsText(createField('INSTRUMENT_PICKER', null, config))
+    ).toBeNull();
+  });
+
+  it('TECHNIQUE_PICKER returns technique names from the config', () => {
+    const config = {
+      techniques: [
+        { id: 1, name: 'SANS' },
+        { id: 2, name: 'Imaging' },
+      ],
+    };
+    expect(
+      getAnswerAsText(createField('TECHNIQUE_PICKER', [1, 2], config))
+    ).toEqual({ value: 'SANS, Imaging' });
+    expect(
+      getAnswerAsText(createField('TECHNIQUE_PICKER', null, config))
+    ).toBeNull();
+  });
+
+  it.each([
+    'EMBELLISHMENT',
+    'GENERIC_TEMPLATE',
+    'SAMPLE_DECLARATION',
+    'PROPOSAL_BASIS',
+    'SAMPLE_BASIS',
+    'VISIT_BASIS',
+    'SOMETHING_NEW',
+  ])('%s returns null', (dataType) => {
+    expect(getAnswerAsText(createField(dataType, 'anything'))).toBeNull();
+  });
+});

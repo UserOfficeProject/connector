@@ -27,7 +27,12 @@ const sample = {
       {
         fields: [
           {
-            question: { id: 'q1', question: 'Formula', naturalKey: 'formula' },
+            question: {
+              id: 'q1',
+              question: 'Formula',
+              naturalKey: 'formula',
+              dataType: 'TEXT_INPUT',
+            },
             value: 'H2O',
           },
           {

@@ -317,6 +317,7 @@ describe('getCreateScicatSampleClassDto', () => {
                 id: 'q1',
                 question: 'Formula',
                 naturalKey: 'formula',
+                dataType: 'TEXT_INPUT',
               },
               value: 'H2O',
             },
@@ -325,8 +326,37 @@ describe('getCreateScicatSampleClassDto', () => {
                 id: 'q2',
                 question: 'Notes',
                 naturalKey: 'skip_metadata_notes',
+                dataType: 'TEXT_INPUT',
               },
               value: 'b',
+            },
+            {
+              question: {
+                id: 'q3',
+                question: 'Thickness',
+                naturalKey: 'thickness',
+                dataType: 'NUMBER_INPUT',
+              },
+              value: {
+                unit: {
+                  id: 'millimeter',
+                  unit: 'millimeter',
+                  symbol: 'mm',
+                  quantity: 'length',
+                  siConversionFormula: 'x/1000',
+                },
+                value: 0.5,
+                siValue: 0.0005,
+              },
+            },
+            {
+              question: {
+                id: 'q4',
+                question: 'Comment',
+                naturalKey: 'comment',
+                dataType: 'TEXT_INPUT',
+              },
+              value: null,
             },
           ],
         },
@@ -378,7 +408,7 @@ describe('getCreateScicatSampleClassDto', () => {
   it('marks answers as scientific metadata', () => {
     expect(sampleCharacteristics).toHaveProperty('q1', {
       human_name: 'Formula',
-      value: '"H2O"',
+      value: 'H2O',
       is_scientific_metadata: true,
     });
   });
@@ -386,10 +416,23 @@ describe('getCreateScicatSampleClassDto', () => {
   it('keeps skip_metadata answers but marks them as not scientific metadata', () => {
     expect(sampleCharacteristics).toHaveProperty('q2', {
       human_name: 'Notes',
-      value: '"b"',
+      value: 'b',
       is_scientific_metadata: false,
     });
-    expect(sampleCharacteristics).toHaveProperty('questionary_length.value', 2);
+    expect(sampleCharacteristics).toHaveProperty('questionary_length.value', 4);
+  });
+
+  it('stores number answers as a string with a separate unit', () => {
+    expect(sampleCharacteristics).toHaveProperty('q3', {
+      human_name: 'Thickness',
+      value: '0.5',
+      unit: 'mm',
+      is_scientific_metadata: true,
+    });
+  });
+
+  it('leaves out answers without a value', () => {
+    expect(sampleCharacteristics).not.toHaveProperty('q4');
   });
 
   it('marks connector-added fields as not scientific metadata', () => {

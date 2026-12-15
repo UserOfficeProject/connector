@@ -15,6 +15,7 @@ import {
   UpdateScicatProposalDto,
   UpdateScicatSampleDto,
 } from '../type/scicatProposal.type';
+import { getAnswerAsText } from '../utils/answerAsText';
 import { metadataEntry } from '../utils/common';
 import { scicatApi } from '../utils/scicatApi';
 
@@ -229,15 +230,23 @@ const buildSampleCharacteristics = (
       fields.length,
       false
     ),
-    ...fields.map((field) =>
+  ];
+
+  fields.forEach((field) => {
+    const answer = getAnswerAsText(field);
+    if (answer === null) {
+      return;
+    }
+    rows.push(
       metadataEntry(
         field.question.id,
         field.question.question,
-        JSON.stringify(field.value),
-        isScientificMetadataField(field)
+        answer.value,
+        isScientificMetadataField(field),
+        answer.unit
       )
-    ),
-  ];
+    );
+  });
 
   return Object.fromEntries(rows);
 };
