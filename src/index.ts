@@ -7,14 +7,11 @@ import './config';
 import { ConfigureLogger } from './config/logger/ConfigureLogger';
 import { Tokens } from './config/Tokens';
 import { str2Bool } from './config/utils';
-import validateEnv from './config/validateEnv';
 import healthCheck from './middlewares/healthCheck';
 import metrics from './middlewares/metrics/metrics';
 import readinessCheck from './middlewares/readinessCheck';
 import startKafkaTopicHandling from './queue/kafkaTopicHandling';
 import startRabbitMQHandling from './queue/queueHandling';
-
-validateEnv();
 
 const configureLogger = container.resolve<ConfigureLogger>(
   Tokens.ConfigureLogger

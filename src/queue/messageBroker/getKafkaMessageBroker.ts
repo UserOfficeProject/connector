@@ -4,6 +4,7 @@ import { ConnectionOptions } from 'tls';
 import { logger } from '@user-office-software/duo-logger';
 import { SASLOptions, SASLMechanism } from 'kafkajs';
 
+import { str2Bool } from '../../config/utils';
 import { SetupConfig } from '../../models/KafkaTypes';
 import ConsumerService from '../consumers/KafkaConsumer';
 
@@ -16,14 +17,14 @@ export const connect = async (clientId: string) => {
     clientId: process.env.KAFKA_CLIENTID || clientId,
     brokers: brokers,
   };
-  if (process.env.KAFKA_SASL_ENABLED) {
+  if (str2Bool(process.env.KAFKA_SASL_ENABLED)) {
     kafkaConfiguration.sasl = {
       mechanism: process.env.KAFKA_SASL_MECHANISM as SASLMechanism,
       username: process.env.KAFKA_SASL_USERNAME,
       password: process.env.KAFKA_SASL_PASSWORD,
     } as SASLOptions;
   }
-  if (process.env.KAFKA_SSL_ENABLED) {
+  if (str2Bool(process.env.KAFKA_SSL_ENABLED)) {
     kafkaConfiguration.ssl = {
       ca: [
         readFileSync(

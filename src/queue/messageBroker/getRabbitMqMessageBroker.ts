@@ -15,7 +15,7 @@ const getRabbitMqMessageBroker: GetMessageBroker = async () => {
   await rabbitMq
     .setup({
       hostname: process.env.RABBITMQ_HOSTNAME,
-      port: Number(process.env.RABBITMQ_PORT),
+      port: Number(process.env.RABBITMQ_PORT ?? 5672),
       username: process.env.RABBITMQ_USERNAME,
       password: process.env.RABBITMQ_PASSWORD,
     })
