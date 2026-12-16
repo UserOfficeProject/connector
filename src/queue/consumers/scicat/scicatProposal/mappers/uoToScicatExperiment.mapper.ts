@@ -3,7 +3,6 @@ import { createHash } from 'crypto';
 import {
   UOExperimentDto,
   UOExperimentSafetySample,
-  UOSampleQuestionaryField,
 } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 import { UOUser } from '../../../../../services/userOfficeApi/type/uoProposal.type';
 import {
@@ -201,12 +200,13 @@ const buildSampleHash = (dto: CreateScicatSampleDto): string => {
   return createHash('md5').update(JSON.stringify(hashableData)).digest('hex');
 };
 
-// Questionary fields with this natural key prefix are stored in SciCat but marked
-// as not scientific metadata, so consumers such as NICOS can leave them out
+// Questionary answers are stored under their natural key. Answers whose natural key
+// has this prefix are stored on the Sample Class but marked as not scientific
+// metadata, so consumers such as NICOS can leave them out
 const NON_SCIENTIFIC_METADATA_PREFIX = 'skip_metadata';
 
-const isScientificMetadataField = (field: UOSampleQuestionaryField): boolean =>
-  !field.question.naturalKey?.startsWith(NON_SCIENTIFIC_METADATA_PREFIX);
+const isScientificMetadataKey = (key: string): boolean =>
+  !key.startsWith(NON_SCIENTIFIC_METADATA_PREFIX);
 
 const buildSampleCharacteristics = (
   sample: UOExperimentSafetySample,
@@ -231,10 +231,10 @@ const buildSampleCharacteristics = (
     ),
     ...fields.map((field) =>
       metadataEntry(
-        field.question.id,
+        field.question.naturalKey,
         field.question.question,
         JSON.stringify(field.value),
-        isScientificMetadataField(field)
+        isScientificMetadataKey(field.question.naturalKey)
       )
     ),
   ];
@@ -266,7 +266,8 @@ export const getCreateScicatSampleClassDto = (
 };
 
 // A Sample Instance is the physical sample made from a Sample Class: it starts as
-// a copy of the class and points back to it through parentSampleId
+// a copy of the class, without its skip_metadata answers, and points back to it
+// through parentSampleId
 export const getCreateScicatSampleInstanceDto = (
   sampleClass: ScicatSample
 ): CreateScicatSampleDto => ({
@@ -277,7 +278,13 @@ export const getCreateScicatSampleInstanceDto = (
   proposalId: sampleClass.proposalId,
   sampleName: sampleClass.sampleName,
   isPublished: sampleClass.isPublished,
-  sampleCharacteristics: structuredClone(sampleClass.sampleCharacteristics),
+  sampleCharacteristics: structuredClone(
+    Object.fromEntries(
+      Object.entries(sampleClass.sampleCharacteristics ?? {}).filter(([key]) =>
+        isScientificMetadataKey(key)
+      )
+    )
+  ),
 });
 
 export const getUpdateScicatSampleDto = (
