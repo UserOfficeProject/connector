@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import {
   UOExperimentDto,
   UOExperimentSafetySample,
+  UOSampleQuestionaryField,
 } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 import { UOUser } from '../../../../../services/userOfficeApi/type/uoProposal.type';
 import {
@@ -200,13 +201,12 @@ const buildSampleHash = (dto: CreateScicatSampleDto): string => {
   return createHash('md5').update(JSON.stringify(hashableData)).digest('hex');
 };
 
-// Questionary answers are stored under their natural key. Answers whose natural key
-// has this prefix are stored on the Sample Class but marked as not scientific
-// metadata, so consumers such as NICOS can leave them out
+// Questionary fields with this natural key prefix are stored in SciCat but marked
+// as not scientific metadata, so consumers such as NICOS can leave them out
 const NON_SCIENTIFIC_METADATA_PREFIX = 'skip_metadata';
 
-const isScientificMetadataKey = (key: string): boolean =>
-  !key.startsWith(NON_SCIENTIFIC_METADATA_PREFIX);
+const isScientificMetadataField = (field: UOSampleQuestionaryField): boolean =>
+  !field.question.naturalKey?.startsWith(NON_SCIENTIFIC_METADATA_PREFIX);
 
 const buildSampleCharacteristics = (
   sample: UOExperimentSafetySample,
@@ -231,10 +231,10 @@ const buildSampleCharacteristics = (
     ),
     ...fields.map((field) =>
       metadataEntry(
-        field.question.naturalKey,
+        field.question.id,
         field.question.question,
         JSON.stringify(field.value),
-        isScientificMetadataKey(field.question.naturalKey)
+        isScientificMetadataField(field)
       )
     ),
   ];
@@ -265,27 +265,44 @@ export const getCreateScicatSampleClassDto = (
   return dto;
 };
 
+// Answers are stored under their question id, so which ones have a skip_metadata
+// natural key is only known from the User Office sample
+const getNonScientificAnswerKeys = (
+  sample: UOExperimentSafetySample
+): Set<string> =>
+  new Set(
+    sample.questionary.steps
+      .flatMap((step) => step.fields)
+      .filter((field) => !isScientificMetadataField(field))
+      .map((field) => field.question.id)
+  );
+
 // A Sample Instance is the physical sample made from a Sample Class: it starts as
 // a copy of the class, without its skip_metadata answers, and points back to it
 // through parentSampleId
 export const getCreateScicatSampleInstanceDto = (
-  sampleClass: ScicatSample
-): CreateScicatSampleDto => ({
-  ownerGroup: sampleClass.ownerGroup,
-  type: 'Sample Instance',
-  parentSampleId: sampleClass.sampleId,
-  accessGroups: sampleClass.accessGroups,
-  proposalId: sampleClass.proposalId,
-  sampleName: sampleClass.sampleName,
-  isPublished: sampleClass.isPublished,
-  sampleCharacteristics: structuredClone(
-    Object.fromEntries(
-      Object.entries(sampleClass.sampleCharacteristics ?? {}).filter(([key]) =>
-        isScientificMetadataKey(key)
+  sampleClass: ScicatSample,
+  sample: UOExperimentSafetySample
+): CreateScicatSampleDto => {
+  const skippedKeys = getNonScientificAnswerKeys(sample);
+
+  return {
+    ownerGroup: sampleClass.ownerGroup,
+    type: 'Sample Instance',
+    parentSampleId: sampleClass.sampleId,
+    accessGroups: sampleClass.accessGroups,
+    proposalId: sampleClass.proposalId,
+    sampleName: sampleClass.sampleName,
+    isPublished: sampleClass.isPublished,
+    sampleCharacteristics: structuredClone(
+      Object.fromEntries(
+        Object.entries(sampleClass.sampleCharacteristics ?? {}).filter(
+          ([key]) => !skippedKeys.has(key)
+        )
       )
-    )
-  ),
-});
+    ),
+  };
+};
 
 export const getUpdateScicatSampleDto = (
   sample: UOExperimentSafetySample,

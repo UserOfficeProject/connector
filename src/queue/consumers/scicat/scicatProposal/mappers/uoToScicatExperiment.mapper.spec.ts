@@ -345,12 +345,12 @@ describe('getCreateScicatSampleClassDto', () => {
   });
 
   it('builds a Sample Instance that copies the class without skip_metadata answers', () => {
-    const instanceDto = getCreateScicatSampleInstanceDto({
-      ...sampleClassDto,
-      sampleId: 'class-sample-id',
-    });
+    const instanceDto = getCreateScicatSampleInstanceDto(
+      { ...sampleClassDto, sampleId: 'class-sample-id' },
+      sample
+    );
     const expectedCharacteristics = { ...sampleCharacteristics };
-    delete expectedCharacteristics.skip_metadata_notes;
+    delete expectedCharacteristics.q2;
 
     expect(instanceDto).toEqual({
       ...sampleClassDto,
@@ -358,11 +358,11 @@ describe('getCreateScicatSampleClassDto', () => {
       parentSampleId: 'class-sample-id',
       sampleCharacteristics: expectedCharacteristics,
     });
-    expect(sampleCharacteristics).toHaveProperty('skip_metadata_notes');
+    expect(sampleCharacteristics).toHaveProperty('q2');
   });
 
-  it('stores answers under their natural key as scientific metadata', () => {
-    expect(sampleCharacteristics).toHaveProperty('formula', {
+  it('marks answers as scientific metadata', () => {
+    expect(sampleCharacteristics).toHaveProperty('q1', {
       human_name: 'Formula',
       value: '"H2O"',
       is_scientific_metadata: true,
@@ -370,7 +370,7 @@ describe('getCreateScicatSampleClassDto', () => {
   });
 
   it('keeps skip_metadata answers but marks them as not scientific metadata', () => {
-    expect(sampleCharacteristics).toHaveProperty('skip_metadata_notes', {
+    expect(sampleCharacteristics).toHaveProperty('q2', {
       human_name: 'Notes',
       value: '"b"',
       is_scientific_metadata: false,

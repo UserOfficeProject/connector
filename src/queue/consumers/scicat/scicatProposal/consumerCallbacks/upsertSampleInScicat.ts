@@ -35,7 +35,7 @@ export const upsertSamplesInScicat = async (experiment: UOExperimentDto) => {
         getCreateScicatSampleClassDto(sample, experiment)
       );
       await scicatApi.createSample(
-        getCreateScicatSampleInstanceDto(sampleClass)
+        getCreateScicatSampleInstanceDto(sampleClass, sample)
       );
     }
   }
