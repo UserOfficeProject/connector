@@ -5,7 +5,8 @@ jest.mock('../utils/scicatApi', () => ({
 }));
 import {
   getCreateScicatExperimentDto,
-  getCreateScicatSampleDto,
+  getCreateScicatSampleClassDto,
+  getCreateScicatSampleInstanceDto,
   getUpdateScicatExperimentDto,
 } from './uoToScicatExperiment.mapper';
 import {
@@ -302,7 +303,7 @@ describe('getUpdateScicatExperimentDto', () => {
   });
 });
 
-describe('getCreateScicatSampleDto', () => {
+describe('getCreateScicatSampleClassDto', () => {
   const sample: UOExperimentSafetySample = {
     sampleId: 1,
     sample: { id: 1, title: 'Sample 1' },
@@ -332,10 +333,33 @@ describe('getCreateScicatSampleDto', () => {
     },
   };
 
-  const { sampleCharacteristics } = getCreateScicatSampleDto(
+  const sampleClassDto = getCreateScicatSampleClassDto(
     sample,
     createBaseUoExperiment()
   );
+  const { sampleCharacteristics } = sampleClassDto;
+
+  it('creates the User Office sample as a Sample Class', () => {
+    expect(sampleClassDto.type).toBe('Sample Class');
+    expect(sampleClassDto.parentSampleId).toBeUndefined();
+  });
+
+  it('builds a Sample Instance that copies the class without skip_metadata answers', () => {
+    const instanceDto = getCreateScicatSampleInstanceDto(
+      { ...sampleClassDto, sampleId: 'class-sample-id' },
+      sample
+    );
+    const expectedCharacteristics = { ...sampleCharacteristics };
+    delete expectedCharacteristics.q2;
+
+    expect(instanceDto).toEqual({
+      ...sampleClassDto,
+      type: 'Sample Instance',
+      parentSampleId: 'class-sample-id',
+      sampleCharacteristics: expectedCharacteristics,
+    });
+    expect(sampleCharacteristics).toHaveProperty('q2');
+  });
 
   it('marks answers as scientific metadata', () => {
     expect(sampleCharacteristics).toHaveProperty('q1', {

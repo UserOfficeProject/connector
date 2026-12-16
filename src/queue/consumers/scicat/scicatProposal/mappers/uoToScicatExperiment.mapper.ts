@@ -9,6 +9,7 @@ import { UOUser } from '../../../../../services/userOfficeApi/type/uoProposal.ty
 import {
   CreateScicatProposalDto,
   CreateScicatSampleDto,
+  ScicatSample,
   MdEntry,
   MdEntryValue,
   UpdateScicatProposalDto,
@@ -241,27 +242,66 @@ const buildSampleCharacteristics = (
   return Object.fromEntries(rows);
 };
 
-export const getCreateScicatSampleDto = (
+export const getCreateScicatSampleClassDto = (
   sample: UOExperimentSafetySample,
   experiment: UOExperimentDto
 ): CreateScicatSampleDto => {
   const sampleCharacteristics = buildSampleCharacteristics(sample, experiment);
-  const dto = {
+  const dto: CreateScicatSampleDto = {
     ownerGroup: scicatApi.serviceUsername || '',
-    type: 'Sample Information',
+    type: 'Sample Class',
     accessGroups: [experiment.proposal.proposalId],
     proposalId: experiment.experimentId,
     sampleName: sample.sample.title,
     isPublished: false,
     sampleCharacteristics,
   };
-  dto.sampleCharacteristics['sample_hash'] = {
+  sampleCharacteristics['sample_hash'] = {
     human_name: 'Sample Hash',
     value: buildSampleHash(dto),
     is_scientific_metadata: false,
   };
 
   return dto;
+};
+
+// Answers are stored under their question id, so which ones have a skip_metadata
+// natural key is only known from the User Office sample
+const getNonScientificAnswerKeys = (
+  sample: UOExperimentSafetySample
+): Set<string> =>
+  new Set(
+    sample.questionary.steps
+      .flatMap((step) => step.fields)
+      .filter((field) => !isScientificMetadataField(field))
+      .map((field) => field.question.id)
+  );
+
+// A Sample Instance is the physical sample made from a Sample Class: it starts as
+// a copy of the class, without its skip_metadata answers, and points back to it
+// through parentSampleId
+export const getCreateScicatSampleInstanceDto = (
+  sampleClass: ScicatSample,
+  sample: UOExperimentSafetySample
+): CreateScicatSampleDto => {
+  const skippedKeys = getNonScientificAnswerKeys(sample);
+
+  return {
+    ownerGroup: sampleClass.ownerGroup,
+    type: 'Sample Instance',
+    parentSampleId: sampleClass.sampleId,
+    accessGroups: sampleClass.accessGroups,
+    proposalId: sampleClass.proposalId,
+    sampleName: sampleClass.sampleName,
+    isPublished: sampleClass.isPublished,
+    sampleCharacteristics: structuredClone(
+      Object.fromEntries(
+        Object.entries(sampleClass.sampleCharacteristics ?? {}).filter(
+          ([key]) => !skippedKeys.has(key)
+        )
+      )
+    ),
+  };
 };
 
 export const getUpdateScicatSampleDto = (
