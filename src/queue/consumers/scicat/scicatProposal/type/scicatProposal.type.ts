@@ -63,10 +63,15 @@ export type CreateScicatSampleDto = {
   sampleCharacteristics?: Record<string, any>;
 };
 
-export type ScicatSample = CreateScicatSampleDto & { sampleId: string };
+export type ScicatSample = CreateScicatSampleDto & {
+  sampleId: string;
+  updatedBy?: string;
+};
 
 export type UpdateScicatSampleDto = {
   sampleId?: string;
+  type?: ScicatSampleType;
+  parentSampleId?: string;
   sampleName?: string;
   proposalId?: string;
   ownerGroup?: string;

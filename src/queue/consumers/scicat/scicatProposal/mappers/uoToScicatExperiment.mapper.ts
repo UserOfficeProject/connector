@@ -304,6 +304,7 @@ export const getCreateScicatSampleInstanceDto = (
   };
 };
 
+// Builds the update sent to SciCat for a Sample Class
 export const getUpdateScicatSampleDto = (
   sample: UOExperimentSafetySample,
   experiment: UOExperimentDto
@@ -311,6 +312,7 @@ export const getUpdateScicatSampleDto = (
   const sampleCharacteristics = buildSampleCharacteristics(sample, experiment);
   const dto = {
     ownerGroup: scicatApi.serviceUsername || '',
+    type: 'Sample Class' as const,
     accessGroups: [experiment.proposal.proposalId],
     proposalId: experiment.experimentId,
     sampleName: sample.sample.title,
