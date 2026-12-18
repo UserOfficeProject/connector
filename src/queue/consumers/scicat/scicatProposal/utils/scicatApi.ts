@@ -18,6 +18,7 @@ import {
 import {
   CreateScicatProposalDto,
   CreateScicatSampleDto,
+  ScicatSample,
   UpdateScicatProposalDto,
   UpdateScicatSampleDto,
 } from '../type/scicatProposal.type';
@@ -180,19 +181,18 @@ class ScicatApi {
     );
   }
 
-  async findSampleByLookup(
-    sampleLookup: string
-  ): Promise<UpdateScicatSampleDto | null> {
+  async findSampleByLookup(sampleLookup: string): Promise<ScicatSample | null> {
     const sciCatAccessToken = this.scicatToken;
     const filter = JSON.stringify({
       where: {
         'sampleCharacteristics.uos_sample_lookup.value': sampleLookup,
+        type: { $ne: 'Sample Instance' },
       },
     });
 
     const url = `${this.baseUrl}/Samples/findOne?filter=${encodeURIComponent(filter)}`;
 
-    const response = await this.request<UpdateScicatSampleDto>(url, {
+    const response = await this.request<ScicatSample>(url, {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${sciCatAccessToken}`,
@@ -208,6 +208,42 @@ class ScicatApi {
     });
 
     return response ?? null;
+  }
+
+  // Only the instances last edited by the connector: no others are updated, and
+  // SciCat returns at most 100 samples, so a busy class could hide them
+  async findSampleInstances(sampleClassId: string): Promise<ScicatSample[]> {
+    const filter = JSON.stringify({
+      where: {
+        type: 'Sample Instance',
+        parentSampleId: sampleClassId,
+        updatedBy: this.serviceUsername,
+      },
+    });
+    const url = `${this.baseUrl}/Samples?filter=${encodeURIComponent(filter)}`;
+
+    return this.request<ScicatSample[]>(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.scicatToken}`,
+      },
+    });
+  }
+
+  // SciCat only counts datasets that the connector's user is allowed to read.
+  // /Samples/:id/datasets is not used because it ignores the sample id
+  async hasDatasets(sampleId: string): Promise<boolean> {
+    const filter = JSON.stringify({ where: { sampleIds: sampleId } });
+    const url = `${this.baseUrl}/Datasets/count?filter=${encodeURIComponent(filter)}`;
+
+    const { count } = await this.request<{ count: number }>(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.scicatToken}`,
+      },
+    });
+
+    return count > 0;
   }
 
   async createProposal(UOProposal: UOProposalDto) {
@@ -348,26 +384,25 @@ class ScicatApi {
     });
   }
 
-  async createSample(dto: CreateScicatSampleDto): Promise<void> {
+  async createSample(dto: CreateScicatSampleDto): Promise<ScicatSample> {
     const sciCatAccessToken = this.scicatToken;
     const url = `${this.baseUrl}/Samples`;
 
-    const createSampleResponse = await this.request<CreateScicatSampleDto>(
-      url,
-      {
-        method: 'POST',
-        body: JSON.stringify(dto),
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sciCatAccessToken}`,
-        },
-      }
-    );
+    const createSampleResponse = await this.request<ScicatSample>(url, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sciCatAccessToken}`,
+      },
+    });
 
     logger.logInfo('Sample created in SciCat', {
       url,
       response: createSampleResponse,
     });
+
+    return createSampleResponse;
   }
 
   async updateSample(

@@ -1,6 +1,7 @@
 export interface MdEntryValue {
   human_name?: string;
   value: string | number | boolean | null | undefined;
+  unit?: string;
   is_scientific_metadata?: boolean;
 }
 
@@ -50,7 +51,11 @@ export type UpdateScicatProposalDto = {
   metadata?: Record<string, unknown>;
 };
 
+export type ScicatSampleType = 'Sample Class' | 'Sample Instance';
+
 export type CreateScicatSampleDto = {
+  type?: ScicatSampleType;
+  parentSampleId?: string;
   proposalId: string;
   sampleName: string;
   ownerGroup: string;
@@ -59,8 +64,15 @@ export type CreateScicatSampleDto = {
   sampleCharacteristics?: Record<string, any>;
 };
 
+export type ScicatSample = CreateScicatSampleDto & {
+  sampleId: string;
+  updatedBy?: string;
+};
+
 export type UpdateScicatSampleDto = {
   sampleId?: string;
+  type?: ScicatSampleType;
+  parentSampleId?: string;
   sampleName?: string;
   proposalId?: string;
   ownerGroup?: string;
