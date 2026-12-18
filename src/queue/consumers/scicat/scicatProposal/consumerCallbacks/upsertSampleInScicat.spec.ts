@@ -40,6 +40,7 @@ const sample = {
               id: 'q2',
               question: 'Comment',
               naturalKey: 'skip_metadata_comment',
+              dataType: 'TEXT_INPUT',
             },
             value: 'internal',
           },
