@@ -144,6 +144,22 @@ describe('upsertSamplesInScicat', () => {
       }
     );
 
+    it.each(['Sample Class', 'Sample Information'])(
+      'does not update a %s that has datasets',
+      async (type) => {
+        mockedApi.findSampleByLookup.mockResolvedValue(
+          // 'Sample Information' is the type used before Sample Classes
+          outdated({ type: type as ScicatSample['type'] })
+        );
+        mockedApi.hasDatasets.mockResolvedValue(true);
+
+        await upsertSamplesInScicat(experiment);
+
+        expect(mockedApi.hasDatasets).toHaveBeenCalledWith('class-id');
+        expect(mockedApi.updateSample).not.toHaveBeenCalled();
+      }
+    );
+
     it('updates an unused instance, and the class after it', async () => {
       mockedApi.findSampleInstances.mockResolvedValue([instance()]);
 
@@ -177,7 +193,9 @@ describe('upsertSamplesInScicat', () => {
 
     it('does not update an instance that has datasets', async () => {
       mockedApi.findSampleInstances.mockResolvedValue([instance()]);
-      mockedApi.hasDatasets.mockResolvedValue(true);
+      mockedApi.hasDatasets.mockImplementation(
+        async (id) => id === 'instance-id'
+      );
 
       await upsertSamplesInScicat(experiment);
 

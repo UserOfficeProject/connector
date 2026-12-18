@@ -18,17 +18,24 @@ import { scicatApi } from '../utils/scicatApi';
 const getSampleHash = (sample: UpdateScicatSampleDto) =>
   sample.sampleCharacteristics?.['sample_hash']?.value;
 
-// The connector must not overwrite changes made by anyone else in SciCat
-const isLastEditedByConnector = ({ sampleId, updatedBy }: ScicatSample) => {
-  if (updatedBy === scicatApi.serviceUsername) {
-    return true;
+// The connector must not overwrite changes made by anyone else in SciCat, or
+// change a sample that was already measured
+const canUpdateSample = async ({ sampleId, updatedBy }: ScicatSample) => {
+  if (updatedBy !== scicatApi.serviceUsername) {
+    logger.logInfo('Sample was last edited by another user, not updating', {
+      sampleId,
+    });
+
+    return false;
   }
 
-  logger.logInfo('Sample was last edited by another user, not updating', {
-    sampleId,
-  });
+  if (await scicatApi.hasDatasets(sampleId)) {
+    logger.logInfo('Sample has datasets, not updating', { sampleId });
 
-  return false;
+    return false;
+  }
+
+  return true;
 };
 
 const updateSampleInstances = async (
@@ -38,28 +45,17 @@ const updateSampleInstances = async (
   const instances = await scicatApi.findSampleInstances(sampleClass.sampleId);
 
   for (const instance of instances) {
-    const { sampleId } = instance;
-
     // Happens when the class itself was not updated, so its hash is still old
     if (getSampleHash(instance) === getSampleHash(sampleClass)) {
       continue;
     }
 
-    if (!isLastEditedByConnector(instance)) {
-      continue;
+    if (await canUpdateSample(instance)) {
+      await scicatApi.updateSample(
+        instance.sampleId,
+        getCreateScicatSampleInstanceDto(sampleClass, sample)
+      );
     }
-
-    if (await scicatApi.hasDatasets(sampleId)) {
-      logger.logInfo('Sample Instance has datasets, not updating', {
-        sampleId,
-      });
-      continue;
-    }
-
-    await scicatApi.updateSample(
-      sampleId,
-      getCreateScicatSampleInstanceDto(sampleClass, sample)
-    );
   }
 };
 
@@ -87,7 +83,7 @@ export const upsertSamplesInScicat = async (experiment: UOExperimentDto) => {
         sample
       );
 
-      if (isLastEditedByConnector(existingSample)) {
+      if (await canUpdateSample(existingSample)) {
         await scicatApi.updateSample(sampleId, dto);
       }
     } else {
