@@ -5,7 +5,8 @@
 // `config` and UOQuestionOption were only added for this file.
 //
 // Differences from the PR:
-// - NUMBER_INPUT and INTERVAL return the unit symbol in a separate `unit` field
+// - NUMBER_INPUT and INTERVAL return the unit symbol, or its name if it has
+//   no symbol, in a separate `unit` field
 // - DATE and DATE_TIME_RANGE return ISO strings, the connector has no DATE_FORMAT setting
 // - FILE_UPLOAD returns file ids, the original file names are not fetched
 // - INSTRUMENT_PICKER returns names only, the call's time unit is not fetched
@@ -17,13 +18,19 @@ export type AnswerAsText = { value: string; unit?: string } | null;
 
 type Converter = (field: UOSampleQuestionaryField) => AnswerAsText;
 
-type UnitValue = { symbol?: string | null } | null | undefined;
+type UnitValue =
+  | { symbol?: string | null; unit?: string | null }
+  | null
+  | undefined;
 
 const isEmpty = (value: unknown): boolean =>
   value === null || value === undefined || value === '';
 
 const text = (value: string, unit?: string | null): AnswerAsText =>
   unit ? { value, unit } : { value };
+
+// Some older units in User Office have a name but no symbol
+const getUnit = (unit: UnitValue) => unit?.symbol || unit?.unit;
 
 const joined = (values: unknown[]): AnswerAsText =>
   values.length > 0 ? text(values.map(String).join(', ')) : null;
@@ -133,7 +140,7 @@ const converters: Record<string, Converter> = {
       return null;
     }
 
-    return text(String(answer?.value), answer?.unit?.symbol);
+    return text(String(answer?.value), getUnit(answer?.unit));
   },
 
   INTERVAL: ({ value }) => {
@@ -150,7 +157,7 @@ const converters: Record<string, Converter> = {
     const min = isMinAnswered ? answer?.min : 'unspecified';
     const max = isMaxAnswered ? answer?.max : 'unspecified';
 
-    return text(`${min} – ${max}`, answer?.unit?.symbol);
+    return text(`${min} – ${max}`, getUnit(answer?.unit));
   },
 
   SELECTION_FROM_OPTIONS: ({ value }) =>

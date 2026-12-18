@@ -19,6 +19,8 @@ const mm = {
   siConversionFormula: 'x/1000',
 };
 
+const celsiusWithoutSymbol = { id: 'celsius', unit: 'celsius', symbol: '' };
+
 describe('getAnswerAsText', () => {
   it.each([
     [true, { value: 'Yes' }],
@@ -66,6 +68,10 @@ describe('getAnswerAsText', () => {
       { value: '0', unit: 'mm' },
     ],
     [{ value: 42, unit: null }, { value: '42' }],
+    [
+      { value: 5, unit: celsiusWithoutSymbol },
+      { value: '5', unit: 'celsius' },
+    ],
     [{ value: '', unit: mm }, null],
     [null, null],
   ])('NUMBER_INPUT %p -> %p', (value, expected) => {
@@ -80,6 +86,10 @@ describe('getAnswerAsText', () => {
       { value: '1 – 2', unit: 'mm' },
     ],
     [{ min: 1, max: null, unit: null }, { value: '1 – unspecified' }],
+    [
+      { min: 1, max: 2, unit: celsiusWithoutSymbol },
+      { value: '1 – 2', unit: 'celsius' },
+    ],
     [{ min: null, max: null, unit: mm }, null],
   ])('INTERVAL %p -> %p', (value, expected) => {
     expect(getAnswerAsText(createField('INTERVAL', value))).toEqual(expected);
