@@ -1,4 +1,4 @@
-import { getAnswerAsText } from './answerAsText';
+import { getAnswerAsText, getIntervalAsText } from './answerAsText';
 import { UOSampleQuestionaryField } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 
 const createField = (
@@ -83,16 +83,23 @@ describe('getAnswerAsText', () => {
   it.each([
     [
       { min: 1, max: 2, unit: mm },
-      { value: '1 – 2', unit: 'mm' },
+      { min: { value: '1', unit: 'mm' }, max: { value: '2', unit: 'mm' } },
     ],
-    [{ min: 1, max: null, unit: null }, { value: '1 – unspecified' }],
     [
-      { min: 1, max: 2, unit: celsiusWithoutSymbol },
-      { value: '1 – 2', unit: 'celsius' },
+      { min: 0, max: null, unit: null },
+      { min: { value: '0' }, max: null },
     ],
-    [{ min: null, max: null, unit: mm }, null],
+    [
+      { min: null, max: 2, unit: celsiusWithoutSymbol },
+      { min: null, max: { value: '2', unit: 'celsius' } },
+    ],
+    [
+      { min: null, max: null, unit: mm },
+      { min: null, max: null },
+    ],
+    [null, { min: null, max: null }],
   ])('INTERVAL %p -> %p', (value, expected) => {
-    expect(getAnswerAsText(createField('INTERVAL', value))).toEqual(expected);
+    expect(getIntervalAsText(createField('INTERVAL', value))).toEqual(expected);
   });
 
   it.each(['SELECTION_FROM_OPTIONS', 'DYNAMIC_MULTIPLE_CHOICE'])(

@@ -73,8 +73,9 @@ describe('upsertSamplesInScicat', () => {
     expect(mockedApi.createSample).toHaveBeenCalledTimes(2);
     const [[classDto], [instanceDto]] = mockedApi.createSample.mock.calls;
     expect(classDto.type).toBe('Sample Class');
-    const { q2, ...instanceCharacteristics } = classDto.sampleCharacteristics!;
-    expect(q2).toBeDefined();
+    const instanceCharacteristics = { ...classDto.sampleCharacteristics };
+    expect(instanceCharacteristics).toHaveProperty('skip_metadata_comment');
+    delete instanceCharacteristics.skip_metadata_comment;
     expect(instanceDto).toEqual({
       ...classDto,
       sampleCharacteristics: instanceCharacteristics,
@@ -202,8 +203,10 @@ describe('upsertSamplesInScicat', () => {
         parentSampleId: 'class-id',
         sampleName: 'Sample 1',
       });
-      expect(instanceDto.sampleCharacteristics).toHaveProperty('q1');
-      expect(instanceDto.sampleCharacteristics).not.toHaveProperty('q2');
+      expect(instanceDto.sampleCharacteristics).toHaveProperty('formula');
+      expect(instanceDto.sampleCharacteristics).not.toHaveProperty(
+        'skip_metadata_comment'
+      );
       expect(instanceDto.sampleCharacteristics?.sample_hash).toEqual(
         classDto.sampleCharacteristics?.sample_hash
       );

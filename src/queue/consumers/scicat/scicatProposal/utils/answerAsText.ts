@@ -7,6 +7,7 @@
 // Differences from the PR:
 // - NUMBER_INPUT and INTERVAL return the unit symbol, or its name if it has
 //   no symbol, in a separate `unit` field
+// - INTERVAL returns min and max separately, see getIntervalAsText
 // - DATE and DATE_TIME_RANGE return ISO strings, the connector has no DATE_FORMAT setting
 // - FILE_UPLOAD returns file ids, the original file names are not fetched
 // - INSTRUMENT_PICKER returns names only, the call's time unit is not fetched
@@ -143,23 +144,6 @@ const converters: Record<string, Converter> = {
     return text(String(answer?.value), getUnit(answer?.unit));
   },
 
-  INTERVAL: ({ value }) => {
-    const answer = value as {
-      min?: unknown;
-      max?: unknown;
-      unit?: UnitValue;
-    } | null;
-    const isMinAnswered = typeof answer?.min === 'number';
-    const isMaxAnswered = typeof answer?.max === 'number';
-    if (!isMinAnswered && !isMaxAnswered) {
-      return null;
-    }
-    const min = isMinAnswered ? answer?.min : 'unspecified';
-    const max = isMaxAnswered ? answer?.max : 'unspecified';
-
-    return text(`${min} – ${max}`, getUnit(answer?.unit));
-  },
-
   SELECTION_FROM_OPTIONS: ({ value }) =>
     Array.isArray(value) ? joined(value) : null,
 
@@ -193,7 +177,23 @@ export const getAnswerAsText = (
 ): AnswerAsText => {
   const converter = converters[field.question.dataType];
 
-  // Question types without a converter (embellishments, templates, *_BASIS and
-  // any unknown type) have no text, same as in user-office-core
+  // INTERVAL is converted by getIntervalAsText. Other question types without a
+  // converter (embellishments, templates, *_BASIS and any unknown type) have no
+  // text, same as in user-office-core
   return converter ? converter(field) : null;
+};
+
+// The ends of an INTERVAL answer, null for an end that is not answered
+export const getIntervalAsText = ({
+  value,
+}: UOSampleQuestionaryField): { min: AnswerAsText; max: AnswerAsText } => {
+  const answer = value as {
+    min?: unknown;
+    max?: unknown;
+    unit?: UnitValue;
+  } | null;
+  const toText = (end: unknown) =>
+    typeof end === 'number' ? text(String(end), getUnit(answer?.unit)) : null;
+
+  return { min: toText(answer?.min), max: toText(answer?.max) };
 };
