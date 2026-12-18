@@ -91,9 +91,20 @@ export const upsertSamplesInScicat = async (experiment: UOExperimentDto) => {
       const sampleClass = await scicatApi.createSample(
         getCreateScicatSampleClassDto(sample, experiment)
       );
-      await scicatApi.createSample(
-        getCreateScicatSampleInstanceDto(sampleClass, sample)
-      );
+
+      try {
+        await scicatApi.createSample(
+          getCreateScicatSampleInstanceDto(sampleClass, sample)
+        );
+      } catch (error) {
+        // Not created on a later sync, because the class already exists by then
+        logger.logException(
+          'Sample Class was created without a Sample Instance, because creating the instance failed',
+          error,
+          { sampleClassId: sampleClass.sampleId, sampleLookup }
+        );
+        throw error;
+      }
     }
   }
 };

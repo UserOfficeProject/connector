@@ -9,6 +9,8 @@ jest.mock('../utils/scicatApi', () => ({
   },
 }));
 
+import { logger } from '@user-office-software/duo-logger';
+
 import { upsertSamplesInScicat } from './upsertSampleInScicat';
 import { UOExperimentDto } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 import { getCreateScicatSampleClassDto } from '../mappers/uoToScicatExperiment.mapper';
@@ -74,6 +76,26 @@ describe('upsertSamplesInScicat', () => {
       parentSampleId: 'Sample Class-id',
     });
     expect(mockedApi.updateSample).not.toHaveBeenCalled();
+  });
+
+  it('logs an exception when the Sample Instance cannot be created', async () => {
+    const logException = jest.spyOn(logger, 'logException').mockReturnValue();
+    const error = new Error('SciCat is down');
+    mockedApi.findSampleByLookup.mockResolvedValue(null);
+    mockedApi.createSample.mockImplementationOnce(async (dto) => ({
+      ...dto,
+      sampleId: 'class-id',
+    }));
+    mockedApi.createSample.mockRejectedValueOnce(error);
+
+    await expect(upsertSamplesInScicat(experiment)).rejects.toThrow(error);
+
+    expect(logException).toHaveBeenCalledTimes(1);
+    expect(logException).toHaveBeenCalledWith(
+      expect.stringContaining('without a Sample Instance'),
+      error,
+      { sampleClassId: 'class-id', sampleLookup: '158548-3-1' }
+    );
   });
 
   it('does not create anything when the sample already exists unchanged', async () => {
