@@ -263,7 +263,7 @@ describe('ScicatApi metadata on update', () => {
   });
 
   describe('findSampleInstances', () => {
-    it('returns the Sample Instances of the class', async () => {
+    it('returns the Sample Instances last edited by the connector', async () => {
       const instances = [{ sampleId: 'instance-id', updatedBy: 'testuser' }];
       fetchMock.mockResolvedValue({
         ok: true,
@@ -278,7 +278,11 @@ describe('ScicatApi metadata on update', () => {
       const url = new URL(requests('GET')[0][0]);
       expect(url.pathname).toBe('/Samples');
       expect(JSON.parse(url.searchParams.get('filter')!)).toEqual({
-        where: { type: 'Sample Instance', parentSampleId: 'class-id' },
+        where: {
+          type: 'Sample Instance',
+          parentSampleId: 'class-id',
+          updatedBy: 'testuser',
+        },
       });
     });
   });

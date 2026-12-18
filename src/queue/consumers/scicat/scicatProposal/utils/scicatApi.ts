@@ -210,9 +210,15 @@ class ScicatApi {
     return response ?? null;
   }
 
+  // Only the instances last edited by the connector: no others are updated, and
+  // SciCat returns at most 100 samples, so a busy class could hide them
   async findSampleInstances(sampleClassId: string): Promise<ScicatSample[]> {
     const filter = JSON.stringify({
-      where: { type: 'Sample Instance', parentSampleId: sampleClassId },
+      where: {
+        type: 'Sample Instance',
+        parentSampleId: sampleClassId,
+        updatedBy: this.serviceUsername,
+      },
     });
     const url = `${this.baseUrl}/Samples?filter=${encodeURIComponent(filter)}`;
 
