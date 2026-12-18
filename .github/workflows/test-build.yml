@@ -1,4 +1,4 @@
-name: Test && Build && Push
+name: Test && Build
 
 # Controls when the action will run.
 on:
@@ -32,12 +32,13 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # Builds the image to check the Dockerfile still works, without pushing it.
+  # Images are pushed by build-push.yml once a change lands on develop or staging.
+  # The job name and matrix must stay as they are: the build checks are required
+  # status checks on develop.
   build:
     runs-on: ${{ matrix.runner }}
     needs: test
-    permissions:
-      contents: read
-      packages: write
 
     # Build each platform on a native runner instead of emulating arm64 with
     # QEMU, which crashes intermittently during npm ci (see
@@ -55,80 +56,12 @@ jobs:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v7
 
-      - name: Prepare platform pair
-        run: |
-          platform=${{ matrix.platform }}
-          echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Login to GitHub Container Registry
-        # Don't login if dependabot is creating the PR
-        if: ${{ !startsWith(github.head_ref, 'dependabot') }}
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push by digest
-        id: build
+      - name: Build
         uses: docker/build-push-action@v7
         with:
+          context: .
           platforms: ${{ matrix.platform }}
-          outputs: type=image,name=ghcr.io/userofficeproject/connector,push-by-digest=true,name-canonical=true,push=${{ !startsWith(github.head_ref, 'dependabot') }}
-
-      - name: Export digest
-        if: ${{ !startsWith(github.head_ref, 'dependabot') }}
-        run: |
-          mkdir -p "${{ runner.temp }}/digests"
-          digest="${{ steps.build.outputs.digest }}"
-          touch "${{ runner.temp }}/digests/${digest#sha256:}"
-
-      - name: Upload digest
-        if: ${{ !startsWith(github.head_ref, 'dependabot') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: digests-${{ env.PLATFORM_PAIR }}
-          path: ${{ runner.temp }}/digests/*
-          if-no-files-found: error
-          retention-days: 1
-
-  merge:
-    runs-on: ubuntu-latest
-    needs: build
-    # Nothing was pushed for dependabot PRs, so there is nothing to merge.
-    if: ${{ !startsWith(github.head_ref, 'dependabot') }}
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - name: Download digests
-        uses: actions/download-artifact@v4
-        with:
-          path: ${{ runner.temp }}/digests
-          pattern: digests-*
-          merge-multiple: true
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create manifest list and push
-        working-directory: ${{ runner.temp }}/digests
-        run: |
-          docker buildx imagetools create \
-            -t ghcr.io/userofficeproject/connector:${{ github.head_ref }} \
-            $(printf 'ghcr.io/userofficeproject/connector@sha256:%s ' *)
-
-      - name: Inspect image
-        run: |
-          docker buildx imagetools inspect ghcr.io/userofficeproject/connector:${{ github.head_ref }}
+          push: false
