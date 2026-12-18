@@ -1,9 +1,6 @@
 import { logger } from '@user-office-software/duo-logger';
 
-import {
-  UOExperimentDto,
-  UOExperimentSafetySample,
-} from '../../../../../services/userOfficeApi/type/uoExperiment.type';
+import { UOExperimentDto } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 import {
   getCreateScicatSampleClassDto,
   getCreateScicatSampleInstanceDto,
@@ -38,10 +35,7 @@ const canUpdateSample = async ({ sampleId, updatedBy }: ScicatSample) => {
   return true;
 };
 
-const updateSampleInstances = async (
-  sampleClass: ScicatSample,
-  sample: UOExperimentSafetySample
-) => {
+const updateSampleInstances = async (sampleClass: ScicatSample) => {
   const instances = await scicatApi.findSampleInstances(sampleClass.sampleId);
 
   for (const instance of instances) {
@@ -53,7 +47,7 @@ const updateSampleInstances = async (
     if (await canUpdateSample(instance)) {
       await scicatApi.updateSample(
         instance.sampleId,
-        getCreateScicatSampleInstanceDto(sampleClass, sample)
+        getCreateScicatSampleInstanceDto(sampleClass)
       );
     }
   }
@@ -78,10 +72,7 @@ export const upsertSamplesInScicat = async (experiment: UOExperimentDto) => {
 
       // The class goes last: its hash marks the edit as done, so if an instance
       // update fails, the next attempt still sees the change
-      await updateSampleInstances(
-        { ...existingSample, ...dto, sampleId },
-        sample
-      );
+      await updateSampleInstances({ ...existingSample, ...dto, sampleId });
 
       if (await canUpdateSample(existingSample)) {
         await scicatApi.updateSample(sampleId, dto);
@@ -94,7 +85,7 @@ export const upsertSamplesInScicat = async (experiment: UOExperimentDto) => {
 
       try {
         await scicatApi.createSample(
-          getCreateScicatSampleInstanceDto(sampleClass, sample)
+          getCreateScicatSampleInstanceDto(sampleClass)
         );
       } catch (error) {
         // Not created on a later sync, because the class already exists by then

@@ -3,6 +3,8 @@ jest.mock('../utils/scicatApi', () => ({
     serviceUsername: 'testuser',
   },
 }));
+import { logger } from '@user-office-software/duo-logger';
+
 import {
   getCreateScicatExperimentDto,
   getCreateScicatSampleClassDto,
@@ -317,6 +319,7 @@ describe('getCreateScicatSampleClassDto', () => {
                 id: 'q1',
                 question: 'Formula',
                 naturalKey: 'formula',
+                dataType: 'TEXT_INPUT',
               },
               value: 'H2O',
             },
@@ -325,8 +328,55 @@ describe('getCreateScicatSampleClassDto', () => {
                 id: 'q2',
                 question: 'Notes',
                 naturalKey: 'skip_metadata_notes',
+                dataType: 'TEXT_INPUT',
               },
               value: 'b',
+            },
+            {
+              question: {
+                id: 'q3',
+                question: 'Thickness',
+                naturalKey: 'thickness',
+                dataType: 'NUMBER_INPUT',
+              },
+              value: {
+                unit: {
+                  id: 'millimeter',
+                  unit: 'millimeter',
+                  symbol: 'mm',
+                  quantity: 'length',
+                  siConversionFormula: 'x/1000',
+                },
+                value: 0.5,
+                siValue: 0.0005,
+              },
+            },
+            {
+              question: {
+                id: 'q4',
+                question: 'Comment',
+                naturalKey: 'comment',
+                dataType: 'TEXT_INPUT',
+              },
+              value: null,
+            },
+            {
+              question: {
+                id: 'q5',
+                question: 'Temperature',
+                naturalKey: 'temperature',
+                dataType: 'INTERVAL',
+              },
+              value: { min: 1, max: 2, unit: { unit: 'kelvin', symbol: 'K' } },
+            },
+            {
+              question: {
+                id: 'q6',
+                question: 'Range',
+                naturalKey: 'skip_metadata_range',
+                dataType: 'INTERVAL',
+              },
+              value: { min: 1, max: null, unit: null },
             },
           ],
         },
@@ -346,12 +396,13 @@ describe('getCreateScicatSampleClassDto', () => {
   });
 
   it('builds a Sample Instance that copies the class without skip_metadata answers', () => {
-    const instanceDto = getCreateScicatSampleInstanceDto(
-      { ...sampleClassDto, sampleId: 'class-sample-id' },
-      sample
-    );
+    const instanceDto = getCreateScicatSampleInstanceDto({
+      ...sampleClassDto,
+      sampleId: 'class-sample-id',
+    });
     const expectedCharacteristics = { ...sampleCharacteristics };
-    delete expectedCharacteristics.q2;
+    delete expectedCharacteristics.skip_metadata_notes;
+    delete expectedCharacteristics.skip_metadata_range_min;
 
     expect(instanceDto).toEqual({
       ...sampleClassDto,
@@ -359,7 +410,7 @@ describe('getCreateScicatSampleClassDto', () => {
       parentSampleId: 'class-sample-id',
       sampleCharacteristics: expectedCharacteristics,
     });
-    expect(sampleCharacteristics).toHaveProperty('q2');
+    expect(sampleCharacteristics).toHaveProperty('skip_metadata_notes');
   });
 
   it('updates the Sample Class with the same hash it was created with', () => {
@@ -376,20 +427,118 @@ describe('getCreateScicatSampleClassDto', () => {
   });
 
   it('marks answers as scientific metadata', () => {
-    expect(sampleCharacteristics).toHaveProperty('q1', {
+    expect(sampleCharacteristics).toHaveProperty('formula', {
       human_name: 'Formula',
-      value: '"H2O"',
+      value: 'H2O',
       is_scientific_metadata: true,
     });
   });
 
   it('keeps skip_metadata answers but marks them as not scientific metadata', () => {
-    expect(sampleCharacteristics).toHaveProperty('q2', {
+    expect(sampleCharacteristics).toHaveProperty('skip_metadata_notes', {
       human_name: 'Notes',
-      value: '"b"',
+      value: 'b',
       is_scientific_metadata: false,
     });
-    expect(sampleCharacteristics).toHaveProperty('questionary_length.value', 2);
+    expect(sampleCharacteristics).toHaveProperty('questionary_length.value', 6);
+  });
+
+  it('stores number answers as a string with a separate unit', () => {
+    expect(sampleCharacteristics).toHaveProperty('thickness', {
+      human_name: 'Thickness',
+      value: '0.5',
+      unit: 'mm',
+      is_scientific_metadata: true,
+    });
+  });
+
+  it('stores an interval as separate min and max entries', () => {
+    expect(sampleCharacteristics).toHaveProperty('temperature_min', {
+      human_name: 'Temperature (min)',
+      value: '1',
+      unit: 'K',
+      is_scientific_metadata: true,
+    });
+    expect(sampleCharacteristics).toHaveProperty('temperature_max', {
+      human_name: 'Temperature (max)',
+      value: '2',
+      unit: 'K',
+      is_scientific_metadata: true,
+    });
+    expect(sampleCharacteristics).not.toHaveProperty('temperature');
+  });
+
+  it('stores only the answered end of an interval', () => {
+    expect(sampleCharacteristics).toHaveProperty(
+      'skip_metadata_range_min.is_scientific_metadata',
+      false
+    );
+    expect(sampleCharacteristics).not.toHaveProperty('skip_metadata_range_max');
+  });
+
+  it('uses the question id when the question has no natural key', () => {
+    const [field] = sample.questionary.steps[0].fields;
+    const dto = getCreateScicatSampleClassDto(
+      {
+        ...sample,
+        questionary: {
+          steps: [
+            {
+              fields: [
+                { ...field, question: { ...field.question, naturalKey: '' } },
+              ],
+            },
+          ],
+        },
+      },
+      createBaseUoExperiment()
+    );
+
+    expect(dto.sampleCharacteristics).toHaveProperty('q1.value', 'H2O');
+  });
+
+  it('logs an error and keeps the first entry when a key is already used', () => {
+    const logError = jest.spyOn(logger, 'logError').mockReturnValue();
+    const [field] = sample.questionary.steps[0].fields;
+    const withKey = (naturalKey: string, value: string) => ({
+      ...field,
+      question: { ...field.question, naturalKey },
+      value,
+    });
+    const experiment = createBaseUoExperiment();
+    const sampleLookup = `${experiment.experimentId}-1`;
+
+    const dto = getCreateScicatSampleClassDto(
+      {
+        ...sample,
+        questionary: {
+          steps: [
+            {
+              fields: [
+                withKey('formula', 'first'),
+                withKey('formula', 'second'),
+                withKey('uos_sample_lookup', 'third'),
+              ],
+            },
+          ],
+        },
+      },
+      experiment
+    );
+
+    expect(dto.sampleCharacteristics?.formula.value).toBe('first');
+    expect(dto.sampleCharacteristics?.uos_sample_lookup.value).toBe(
+      sampleLookup
+    );
+    expect(logError.mock.calls.map(([, context]) => context)).toEqual([
+      { key: 'formula', sampleLookup },
+      { key: 'uos_sample_lookup', sampleLookup },
+    ]);
+    logError.mockRestore();
+  });
+
+  it('leaves out answers without a value', () => {
+    expect(sampleCharacteristics).not.toHaveProperty('comment');
   });
 
   it('marks connector-added fields as not scientific metadata', () => {
