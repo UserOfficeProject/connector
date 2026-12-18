@@ -9,6 +9,7 @@
 // - DATE and DATE_TIME_RANGE return ISO strings, the connector has no DATE_FORMAT setting
 // - FILE_UPLOAD returns file ids, the original file names are not fetched
 // - INSTRUMENT_PICKER returns names only, the call's time unit is not fetched
+// - RICH_TEXT_INPUT keeps subscripts and superscripts as Unicode characters
 
 import { UOSampleQuestionaryField } from '../../../../../services/userOfficeApi/type/uoExperiment.type';
 
@@ -36,9 +37,55 @@ const HTML_ENTITIES: Record<string, string> = {
   '&nbsp;': ' ',
 };
 
+const SUBSCRIPTS: Record<string, string> = {
+  ...Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉'].map((char, i) => [i, char])),
+  '+': '₊',
+  '-': '₋',
+  '−': '₋',
+  '=': '₌',
+  '(': '₍',
+  ')': '₎',
+  n: 'ₙ',
+  x: 'ₓ',
+  ' ': ' ',
+};
+
+const SUPERSCRIPTS: Record<string, string> = {
+  ...Object.fromEntries([...'⁰¹²³⁴⁵⁶⁷⁸⁹'].map((char, i) => [i, char])),
+  '+': '⁺',
+  '-': '⁻',
+  '−': '⁻',
+  '=': '⁼',
+  '(': '⁽',
+  ')': '⁾',
+  n: 'ⁿ',
+  x: 'ˣ',
+  ' ': ' ',
+};
+
+const stripTags = (html: string): string => html.replace(/<[^>]*>/g, '');
+
+// H<sub>2</sub>O -> H₂O, 10<sup>3</sup> -> 10³. Text without Unicode equivalents is
+// kept as it is, with ^ before superscripts so that 2<sup>k</sup> does not become 2k
+const convertSubAndSup = (html: string): string =>
+  html.replace(
+    /<(sub|sup)\b[^>]*>([\s\S]*?)<\/\1>/gi,
+    (_, tag: string, content: string) => {
+      const isSup = tag.toLowerCase() === 'sup';
+      const characters = isSup ? SUPERSCRIPTS : SUBSCRIPTS;
+      const plain = stripTags(content);
+
+      return [...plain].every((char) => char in characters)
+        ? [...plain].map((char) => characters[char]).join('')
+        : `${isSup ? '^' : ''}${plain}`;
+    }
+  );
+
+const BLOCK_TAGS = /<\/?(?:p|div|br|h[1-6]|ul|ol|li|pre)\b[^>]*>/gi;
+
+// Only block tags separate words, inline tags can be in the middle of one
 const stripHtml = (html: string): string =>
-  html
-    .replace(/<[^>]*>/g, ' ')
+  stripTags(convertSubAndSup(html).replace(BLOCK_TAGS, ' '))
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => HTML_ENTITIES[entity])
     .replace(/\s+/g, ' ')
     .trim();

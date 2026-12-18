@@ -42,6 +42,12 @@ describe('getAnswerAsText', () => {
       '<p>Hello <strong>world</strong> &amp; you</p><p>Line 2</p>',
       { value: 'Hello world & you Line 2' },
     ],
+    ['<p>H<sub>2</sub>O</p>', { value: 'H₂O' }],
+    ['<p>SO<sub>4</sub><sup>2-</sup></p>', { value: 'SO₄²⁻' }],
+    ['<p>10<sup><em>-3</em></sup> m</p>', { value: '10⁻³ m' }],
+    ['<p>T<sub>max</sub> 2<sup>k</sup></p>', { value: 'Tmax 2^k' }],
+    ['<p>micro<strong>scope</strong></p>', { value: 'microscope' }],
+    ['<ul><li>A</li><li>B</li></ul>C<br>D', { value: 'A B C D' }],
     ['<p></p>', null],
     ['', null],
   ])('RICH_TEXT_INPUT %p -> %p', (value, expected) => {
