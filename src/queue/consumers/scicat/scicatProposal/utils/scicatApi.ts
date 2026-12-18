@@ -212,6 +212,36 @@ class ScicatApi {
     return response ?? null;
   }
 
+  async findSampleInstances(sampleClassId: string): Promise<ScicatSample[]> {
+    const filter = JSON.stringify({
+      where: { type: 'Sample Instance', parentSampleId: sampleClassId },
+    });
+    const url = `${this.baseUrl}/Samples?filter=${encodeURIComponent(filter)}`;
+
+    return this.request<ScicatSample[]>(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.scicatToken}`,
+      },
+    });
+  }
+
+  // SciCat only counts datasets that the connector's user is allowed to read.
+  // /Samples/:id/datasets is not used because it ignores the sample id
+  async hasDatasets(sampleId: string): Promise<boolean> {
+    const filter = JSON.stringify({ where: { sampleIds: sampleId } });
+    const url = `${this.baseUrl}/Datasets/count?filter=${encodeURIComponent(filter)}`;
+
+    const { count } = await this.request<{ count: number }>(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.scicatToken}`,
+      },
+    });
+
+    return count > 0;
+  }
+
   async createProposal(UOProposal: UOProposalDto) {
     const url = `${this.baseUrl}/Proposals`;
     const sciCatAccessToken = this.scicatToken;

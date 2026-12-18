@@ -261,4 +261,60 @@ describe('ScicatApi metadata on update', () => {
       });
     });
   });
+
+  describe('findSampleInstances', () => {
+    it('returns the Sample Instances of the class', async () => {
+      const instances = [{ sampleId: 'instance-id', updatedBy: 'testuser' }];
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify(instances),
+      });
+
+      await expect(
+        loadScicatApi().findSampleInstances('class-id')
+      ).resolves.toEqual(instances);
+
+      const url = new URL(requests('GET')[0][0]);
+      expect(url.pathname).toBe('/Samples');
+      expect(JSON.parse(url.searchParams.get('filter')!)).toEqual({
+        where: { type: 'Sample Instance', parentSampleId: 'class-id' },
+      });
+    });
+  });
+
+  describe('hasDatasets', () => {
+    it.each([
+      [0, false],
+      [2, true],
+    ])('with %i datasets returns %s', async (count, expected) => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ count }),
+      });
+
+      await expect(loadScicatApi().hasDatasets('instance-id')).resolves.toBe(
+        expected
+      );
+
+      const url = new URL(requests('GET')[0][0]);
+      expect(url.pathname).toBe('/Datasets/count');
+      expect(JSON.parse(url.searchParams.get('filter')!)).toEqual({
+        where: { sampleIds: 'instance-id' },
+      });
+    });
+
+    it('throws when the datasets cannot be counted', async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: async () => 'SciCat is down',
+      });
+
+      await expect(loadScicatApi().hasDatasets('instance-id')).rejects.toThrow(
+        'SciCat is down'
+      );
+    });
+  });
 });

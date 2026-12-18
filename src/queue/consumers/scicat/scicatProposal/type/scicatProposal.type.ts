@@ -63,12 +63,16 @@ export type CreateScicatSampleDto = {
   sampleCharacteristics?: Record<string, any>;
 };
 
-export type ScicatSample = CreateScicatSampleDto & { sampleId: string };
+export type ScicatSample = CreateScicatSampleDto & {
+  sampleId: string;
+  // Set by SciCat to the user who created or last changed the sample
+  updatedBy?: string;
+};
 
 export type UpdateScicatSampleDto = {
   sampleId?: string;
-  // Updates only ever target the Sample Class, never an instance
-  type?: 'Sample Class';
+  type?: ScicatSampleType;
+  parentSampleId?: string;
   sampleName?: string;
   proposalId?: string;
   ownerGroup?: string;
