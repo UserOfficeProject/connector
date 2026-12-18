@@ -65,7 +65,6 @@ export type CreateScicatSampleDto = {
 
 export type ScicatSample = CreateScicatSampleDto & {
   sampleId: string;
-  // Set by SciCat to the user who created or last changed the sample
   updatedBy?: string;
 };
 

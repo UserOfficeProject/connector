@@ -186,8 +186,6 @@ class ScicatApi {
     const filter = JSON.stringify({
       where: {
         'sampleCharacteristics.uos_sample_lookup.value': sampleLookup,
-        // Instances copy the lookup from their class, so never match them. This
-        // still matches samples created before Sample Classes ('Sample Information')
         type: { $ne: 'Sample Instance' },
       },
     });
